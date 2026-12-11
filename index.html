@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<title>Registro de horas</title>
+<meta name="description" content="Registro de horas por eventos y partidos: días de montaje, evento y desmontaje, lo pendiente de cobrar y totales.">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mis horas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="./fonts/hanken-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("./fonts/hanken-grotesk-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url("./fonts/hanken-grotesk-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:600;font-display:swap;src:url("./fonts/hanken-grotesk-latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url("./fonts/hanken-grotesk-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:800;font-display:swap;src:url("./fonts/hanken-grotesk-latin-800-normal.woff2") format("woff2")}
+/* VOICE: app de bolsillo para un técnico de eventos: clara, rápida, con color que informa.
+   IDEA: la acreditación/pase de producción: tarjetas por evento con su color según el tipo.
+   PICTURE: la propia lista de tarjetas, con los días como pequeñas hojas de calendario.
+   COLOUR and TYPE: cabecera negra, amarillo de seguridad para lo pendiente, verde para cobrado; naranja partido, azul evento, violeta concierto. Hanken Grotesk.
+   LAYOUT: cabecera negra con año y pestañas, filtros fijos, tarjetas a una columna (máx 860px). */
+:root{color-scheme:light dark;--bg:#f2f1ec;--card:#ffffff;--ink:#141414;--mute:#6b6a64;--plane:#f2f1ec;--line:#e4e3dd;--yel:#ffe14a;--yink:#141414;--grn:#1f9d55;--grnbg:#e3f6ea;--blu:#2f6bff;--blubg:#e6edff;--org:#ff7a1a;--vio:#8b5cf6;--gry:#8a8a85;--bad:#c62828;--sh:0 1px 2px rgba(0,0,0,.06);--nota:#fff8cc;--conf:#fdecea}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e0d;--card:#1b1b19;--ink:#f3f3ef;--mute:#a3a29b;--plane:#262623;--line:#33332f;--grn:#3ccf7b;--grnbg:#16301f;--blubg:#18223d;--bad:#ff7b72;--sh:0 0 0 1px rgba(255,255,255,.04);--nota:#2d2a12;--conf:#3a1715}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding-inline:max(4vw,14px,env(safe-area-inset-left),env(safe-area-inset-right))}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top);background:#141414;z-index:40}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:0;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn.solid{background:var(--ink);color:var(--bg);box-shadow:none}.btn.grn{background:var(--grn);color:#fff;box-shadow:none}
+.btn.danger{color:var(--bad);box-shadow:inset 0 0 0 1.5px currentColor}.btn.dsolid{background:var(--bad);color:#fff;box-shadow:none}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+input,select,textarea{min-height:48px;font-size:16px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);width:100%}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}input::-webkit-date-and-time-value{text-align:left}
+label{display:grid;gap:6px;font-size:14px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.t-partido{--c:var(--org)}.t-concierto{--c:var(--vio)}.t-evento{--c:var(--blu)}.t-otro{--c:var(--gry)}
+.bdg{width:44px;height:44px;border-radius:13px;background:var(--c);display:grid;place-items:center;flex:none}
+.bdg svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip{font-size:13px;font-weight:800;padding:5px 11px;border-radius:999px;white-space:nowrap}
+.chip.p{background:var(--yel);color:var(--yink)}.chip.ok{background:var(--grnbg);color:var(--grn)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#141414;color:#f5f5f0;padding-block:calc(20px + env(safe-area-inset-top)) 0}
+.toprow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{font-size:clamp(28px,5vw,38px);letter-spacing:-.02em}
+.yrs{display:flex;gap:6px}
+.yrs button{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:#2a2a27;color:#f5f5f0;font-weight:800;cursor:pointer}
+.yrs button[aria-pressed=true]{background:var(--yel);color:#141414}
+.tabs{display:flex;gap:4px;margin-top:18px}
+.tabs button{flex:0 0 auto;min-height:50px;padding:0 26px;border:0;border-radius:14px 14px 0 0;background:transparent;color:#bdbdb5;font-weight:800;font-size:17px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+@media(max-width:600px){.top{padding-top:calc(16px + env(safe-area-inset-top))}.tabs button{flex:1}
+#nuevo{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:20;min-height:58px;font-size:17px;border-radius:16px;box-shadow:0 10px 28px rgba(0,0,0,.3)}}
+</style>
+<header class="top"><div class="wrap">
+  <div class="toprow">
+    <h1>Mis horas</h1>
+    <div class="yrs" id="yrs" role="group" aria-label="Año"></div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Secciones">
+    <button type="button" role="tab" data-tab="eventos" aria-selected="true">Eventos</button>
+    <button type="button" role="tab" data-tab="totales" aria-selected="false">Totales</button>
+  </div>
+</div></header>
+
+<style>
+.bar{position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg)}
+.barin{display:flex;gap:10px;align-items:center;padding-block:12px;flex-wrap:wrap}
+.seg{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--sh)}
+.seg button{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:none;cursor:pointer;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.months{display:flex;gap:6px;flex:1}
+.months button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:var(--card);box-shadow:var(--sh);cursor:pointer;font-weight:700;text-transform:capitalize}
+#nuevo{flex:none}
+@media(max-width:600px){.seg{flex:1 1 100%}.seg button{flex:1;padding:0 6px}.months{flex-basis:100%}}
+</style>
+<nav class="bar"><div class="wrap barin">
+  <div class="seg" role="group" aria-label="Filtrar">
+    <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+    <button type="button" data-f="pend" aria-pressed="false">Pendientes</button>
+    <button type="button" data-f="pag" aria-pressed="false">Pagados</button>
+  </div>
+  <div class="months scroll" id="months"></div>
+  <button class="btn solid" id="nuevo" type="button">+ Nuevo evento</button>
+</div></nav>
+
+<style>
+main{padding-bottom:30px}
+.mon{margin-top:22px}
+.monh{display:flex;gap:10px;align-items:center;margin:0 4px 12px}
+.monh h2{font-size:26px;letter-spacing:-.01em;text-transform:capitalize}
+.monh span{font-size:13px;font-weight:700;color:var(--mute);background:var(--card);padding:3px 10px;border-radius:999px;box-shadow:var(--sh)}
+.ev{background:var(--card);border-radius:18px;box-shadow:var(--sh);margin-bottom:10px;overflow:hidden}
+.evh{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:16px;background:none;border:0;text-align:left;cursor:pointer}
+.evh .bdg{grid-row:span 2;align-self:start}
+.evn{font-size:18px;font-weight:800;display:block;line-height:1.2}
+.evm{color:var(--mute);font-size:14px;display:block;margin-top:2px}
+.evs{grid-column:2/-1;display:flex;gap:8px;align-items:center;margin-top:8px}
+.evs .h{font-size:14px;font-weight:700;background:var(--plane);padding:5px 10px;border-radius:9px}
+.evs .a{font-size:20px;font-weight:800;margin-left:auto;font-variant-numeric:tabular-nums}
+.evh .chip{align-self:start}
+.ev[data-open] .evh{border-bottom:1px solid var(--line)}
+.evb{padding:14px 16px 18px}
+.days{display:grid;gap:8px}
+.day{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:8px 12px 8px 8px;border:0;border-radius:14px;background:var(--plane);text-align:left;cursor:pointer}
+.dt{width:52px;height:52px;border-radius:12px;display:grid;place-content:center;text-align:center;line-height:1;background:var(--blubg);color:var(--blu)}
+.dt b{font-size:22px;font-weight:800}.dt small{font-size:12px;font-weight:700;text-transform:uppercase;margin-top:2px}
+.k-evento .dt{background:var(--c);color:#fff}.k-desmontaje .dt,.k-otro .dt{background:var(--line);color:var(--ink)}
+.dk{display:block;font-size:13px;font-weight:700;color:var(--mute)}.k-evento .dk{color:var(--c)}
+.dh{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.dh small{font-size:13px;color:var(--mute);font-weight:600}
+.dn{font-size:17px;font-weight:800;white-space:nowrap}
+.addday{width:100%;margin-top:10px;min-height:52px;box-shadow:inset 0 0 0 2px var(--line);border:0;background:none;border-radius:14px;font-weight:800;color:var(--blu);cursor:pointer;font-size:16px}
+.sumx{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.sumx div{background:var(--plane);border-radius:12px;padding:8px 12px;display:grid}
+.sumx span{font-size:12px;color:var(--mute);font-weight:700}.sumx b{font-size:16px;white-space:nowrap}
+.sumx .tot{margin-left:auto;background:var(--ink);color:var(--bg)}.sumx .tot span{color:inherit;opacity:.7}.sumx .tot b{font-size:20px}
+.nota{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--nota);font-size:14px;white-space:pre-wrap}
+.evf{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.evf .btn{flex:1 1 auto}
+.paid{font-size:13px;color:var(--grn);font-weight:700;margin-top:10px}
+@media(max-width:600px){.evf .btn{flex:1 1 40%}.evf .btn:first-child{flex-basis:100%;min-height:52px}}
+.empty{margin:30px 0;padding:32px 22px;background:var(--card);border-radius:18px;text-align:center;color:var(--mute);box-shadow:var(--sh)}
+.empty h2{color:var(--ink);font-size:24px;margin-bottom:6px}.empty p{margin:6px 0 0}
+.imp{margin-top:18px;padding:18px;background:var(--yel);color:var(--yink);border-radius:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.imp p{margin:0}.imp b{display:block;font-size:18px}.imp .btn{background:#141414;color:#fff;box-shadow:none}
+@media(max-width:600px){.imp .btn{width:100%;min-height:52px}}
+</style>
+<main class="wrap" id="list"><p class="empty">Cargando tus eventos…</p></main>
+
+<style>
+#tot{padding-block:18px 30px}
+.tgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tc{border-radius:18px;padding:16px;display:grid;gap:4px;align-content:start;background:var(--card);box-shadow:var(--sh)}
+.tc span{font-size:13px;font-weight:700;opacity:.75}.tc b{font-size:clamp(20px,3vw,28px);font-weight:800;white-space:nowrap;letter-spacing:-.01em}
+.tc.pend{grid-column:1/-1;background:var(--yel);color:var(--yink);padding:20px}.tc.pend b{font-size:clamp(38px,8vw,56px)}
+.tc.cob{background:var(--grnbg);color:var(--grn)}.tc.all{background:var(--ink);color:var(--bg)}.tc.hrs{background:var(--blubg);color:var(--blu)}
+.th{font-size:20px;margin:28px 4px 12px}
+.pl{display:grid;gap:8px}
+.pi{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px 10px 10px;background:var(--card);border-radius:14px;box-shadow:var(--sh)}
+.pi .bdg{width:36px;height:36px;border-radius:10px}.pi .bdg svg{width:19px;height:19px}
+.pi small{display:block;color:var(--mute);font-size:13px;text-transform:capitalize}.pi b{font-size:17px;white-space:nowrap}
+.mr{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;background:var(--card);border-radius:14px;box-shadow:var(--sh);margin-bottom:6px}
+.mr .m{font-weight:800;text-transform:capitalize}.mr .v{font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mr .s{grid-column:2/-1;font-size:13px;color:var(--mute)}
+.bar2{height:12px;border-radius:6px;background:var(--plane);display:flex;overflow:hidden}
+.bar2 i{display:block;height:100%}.bar2 .g{background:var(--grn)}.bar2 .y{background:var(--yel)}
+.yg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.yc{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--sh)}
+.yc h3{font-size:28px}.yc b{display:block;font-size:22px;margin-top:6px}.yc p{margin:4px 0 0;color:var(--mute);font-size:14px}.yc .pp{color:var(--ink);background:var(--yel);display:inline-block;padding:2px 8px;border-radius:8px;font-weight:700;margin-top:8px;font-size:13px}
+.avg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.av{background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--sh);display:grid;gap:2px}
+.av span{font-size:13px;font-weight:700;color:var(--mute)}.av b{font-size:24px;font-weight:800;white-space:nowrap;letter-spacing:-.01em}.av small{font-size:13px;color:var(--mute);font-weight:600}
+.box{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--sh)}
+.chh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.chh .seg{box-shadow:none;background:var(--plane)}.chh .seg button{min-height:36px}
+.fig{position:relative;height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cg{fill:var(--grn)}.cy{fill:var(--yel)}.cb{fill:var(--blu)}.ax{stroke:var(--line);stroke-width:1}.al{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4}
+.tl{fill:var(--mute);font-size:11px;font-weight:600;font-family:inherit}.tv{fill:var(--ink);font-size:11px;font-weight:800;font-family:inherit;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.cap{margin:8px 0 0;font-size:13px;color:var(--mute)}.cap b{color:var(--ink)}
+.stk{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--plane);margin:4px 0 12px}
+.stk i{display:block;height:100%}
+.trow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.trow .bdg{width:30px;height:30px;border-radius:9px}.trow .bdg svg{width:16px;height:16px}
+.trow small{display:block;color:var(--mute);font-size:13px}.trow b{white-space:nowrap;text-align:right}.trow b small{font-weight:600}
+.kd{width:30px;height:30px;border-radius:9px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:720px){.avg{grid-template-columns:1fr 1fr;gap:8px}.two{grid-template-columns:1fr}.av b{font-size:21px}}
+.tset{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:28px;padding:16px;background:var(--card);border-radius:18px;box-shadow:var(--sh)}
+.tset label{flex:0 1 220px}
+.tset .btn{flex:0 1 auto}
+.tset h3{flex-basis:100%;font-size:18px}
+.tset p{flex-basis:100%;margin:0;font-size:14px;color:var(--mute)}
+.tset .row{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}
+.tset .row .btn{flex:1 1 160px}
+.net{display:inline-block;background:var(--yel);color:var(--yink);font-weight:700;padding:2px 10px;border-radius:999px;margin-bottom:6px}
+textarea.big{min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin:0 4px 10px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:600px){.tgrid{grid-template-columns:1fr 1fr;gap:8px}.tc{padding:12px 14px}.tc b{font-size:20px}.mr{grid-template-columns:94px minmax(0,1fr) auto;padding:10px 12px;gap:4px 10px}.mr .m{font-size:15px}.tset .btn{width:100%}}
+</style>
+<section class="wrap" id="tot" hidden></section>
+
+<style>
+dialog{border:0;border-radius:22px;padding:0;width:min(540px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{display:grid;gap:16px;padding:22px}
+dialog h2{font-size:26px}
+.dsub{margin:-10px 0 0;color:var(--mute);font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dacts{display:flex;gap:10px;justify-content:end;flex-wrap:wrap}
+.tseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border:0;padding:0;margin:0}
+.tseg legend{font-size:14px;color:var(--mute);font-weight:600;margin-bottom:6px;padding:0}
+.tseg input{position:absolute;opacity:0;width:1px;height:1px}
+.tseg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:4px 6px;border-radius:12px;background:var(--plane);font-weight:700;font-size:14px;color:var(--ink);cursor:pointer;line-height:1.15}
+.tseg input:checked+span{background:var(--ink);color:var(--bg)}.tseg input:focus-visible+span{outline:3px solid var(--yel)}
+.hint{margin:-8px 0 0;font-size:13px;color:var(--mute)}
+.dsum{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:var(--yel);color:var(--yink);border-radius:14px;font-weight:700}
+.dsum b{font-size:24px}
+.dconf{padding:14px;background:var(--conf);border-radius:14px;display:grid;gap:10px}
+.dconf p{margin:0}.dconf .dacts{justify-content:start}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141414;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);text-align:center;z-index:30}
+.toast.on{opacity:1}.toast.act{pointer-events:auto;display:flex;gap:14px;align-items:center}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+.toast button{background:none;border:0;color:var(--yel);font-weight:800;min-height:36px;cursor:pointer;text-decoration:underline}
+.foot{display:grid;justify-items:center;padding-bottom:30px}.sync{color:var(--mute);font-size:13px;text-align:center;margin:0}
+@media(max-width:600px){.foot{padding-bottom:100px}.toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:94vh;overflow:auto}
+dialog form{padding:20px 16px calc(20px + env(safe-area-inset-bottom))}.dacts .btn{flex:1;min-height:52px}}
+@media(max-width:420px){.tseg{grid-template-columns:1fr 1fr}}
+@media(max-width:380px){.g2.g2s{grid-template-columns:1fr}}
+</style>
+<dialog id="dlg"><form id="evform" method="dialog">
+  <h2 id="dlgT">Nuevo evento</h2>
+  <label>Nombre<input name="nombre" required maxlength="80" placeholder="Ej.: Penya vs Valencia"></label>
+  <div class="g2 g2s">
+    <label>Tipo<select name="tipo"><option>Partido</option><option>Evento</option><option>Concierto</option><option>Otro</option></select></label>
+    <label>Lugar<input name="lugar" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <div class="g2 g2s">
+    <label>Tarifa €/h<input name="tarifa" type="number" min="0" step="0.5" inputmode="decimal"></label>
+    <label>Extras € (dietas, plus…)<input name="extra" type="number" step="0.5" inputmode="decimal" placeholder="0"></label>
+  </div>
+  <label>Notas<textarea name="notas" rows="2" maxlength="400"></textarea></label>
+  <div class="dacts"><button class="btn" type="button" id="dlgX">Cancelar</button><button class="btn solid" type="submit">Guardar</button></div>
+</form></dialog>
+<dialog id="dd"><form id="dform" method="dialog">
+  <h2 id="ddT">Añadir día</h2>
+  <p class="dsub" id="ddS"></p>
+  <label>Fecha<input type="date" name="date" required></label>
+  <fieldset class="tseg"><legend>¿Qué hiciste ese día?</legend>
+    <label><input type="radio" name="tipo" value="montaje"><span>Montaje</span></label>
+    <label><input type="radio" name="tipo" value="evento"><span>Evento / partido</span></label>
+    <label><input type="radio" name="tipo" value="desmontaje"><span>Desmontaje</span></label>
+    <label><input type="radio" name="tipo" value="otro"><span>Otro</span></label>
+  </fieldset>
+  <div class="g2">
+    <label>Entrada<input type="time" name="in" required></label>
+    <label>Salida<input type="time" name="out" required></label>
+  </div>
+  <p class="hint">¿Sales después de medianoche? Pon la hora tal cual (01:30). ¿Turno partido? Añade otro día con la misma fecha.</p>
+  <label>Descanso sin cobrar (minutos)<input type="number" name="pausa" min="0" step="5" inputmode="numeric" placeholder="Vacío si no paraste"></label>
+  <div class="dsum"><span id="ddH">0 h</span><b id="ddE">0 €</b></div>
+  <div class="dacts"><button class="btn" type="button" id="ddX">Cancelar</button><button class="btn solid" type="submit" id="ddOk">Guardar día</button></div>
+  <div id="ddDel"></div>
+</form></dialog>
+<dialog id="bk"><form id="bkform" method="dialog">
+  <h2>Importar copia</h2>
+  <p class="dsub">Elige el archivo .json de una copia o pega su contenido. Los eventos con el mismo identificador se actualizan; el resto se añaden.</p>
+  <label>Archivo<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label>
+  <label>O pega aquí la copia<textarea class="big" id="bkText" placeholder='{"app":"mis-horas", ...}'></textarea></label>
+  <p class="hint" id="bkMsg" style="margin:0"></p>
+  <div class="dacts"><button class="btn" type="button" id="bkX">Cancelar</button><button class="btn solid" type="submit" id="bkOk">Importar</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<div class="wrap foot"><p class="sync" id="sync"></p></div>
+
+<script src="./js/seed.js"></script>
+<script src="./js/app.js"></script>
+<script>
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').then(reg=>{
+    const ask=w=>{if(window.onAppUpdate)window.onAppUpdate(w)};
+    if(reg.waiting&&navigator.serviceWorker.controller)ask(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ask(w)})});
+    setInterval(()=>reg.update().catch(()=>{}),60*60*1000);
+  }).catch(()=>{})});
+  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()});
+}
+</script>
+</body>
+</html>
