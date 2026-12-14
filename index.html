@@ -73,6 +73,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mute);font-weight:600}
   </div>
   <div class="tabs" role="tablist" aria-label="Secciones">
     <button type="button" role="tab" data-tab="eventos" aria-selected="true">Eventos</button>
+    <button type="button" role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
     <button type="button" role="tab" data-tab="totales" aria-selected="false">Totales</button>
   </div>
 </div></header>
@@ -191,8 +192,39 @@ main{padding-bottom:30px}
 textarea.big{min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace}
 .leg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin:0 4px 10px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @media(max-width:600px){.tgrid{grid-template-columns:1fr 1fr;gap:8px}.tc{padding:12px 14px}.tc b{font-size:20px}.mr{grid-template-columns:94px minmax(0,1fr) auto;padding:10px 12px;gap:4px 10px}.mr .m{font-size:15px}.tset .btn{width:100%}}
+
+/* Calendario y copiar horas */
+.evf a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+.evf a.btn.wa{background:#25d366;color:#fff;box-shadow:none}
+#cal{padding-block:18px 30px}
+.calbox{background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--sh)}
+.calh{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;margin-bottom:8px}
+.calh h2{text-align:center;font-size:22px;text-transform:capitalize}
+.calh button{width:48px;height:48px;border:0;border-radius:14px;background:var(--plane);font-size:24px;font-weight:800;cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{text-align:center;font-size:12px;font-weight:800;color:var(--mute);padding:4px 0}
+.cd{position:relative;aspect-ratio:1;display:grid;place-items:center;border:0;background:none;border-radius:12px;cursor:pointer;padding:0;font-weight:700}
+.cd .n{width:min(40px,86%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:15px;font-variant-numeric:tabular-nums}
+.cd.w .n{box-shadow:inset 0 0 0 3px var(--c);color:var(--c);font-weight:800}
+.cd.w.ke .n{background:var(--c);color:#fff;box-shadow:none}
+.cd.hoy .n{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.cd.sel{background:var(--plane)}
+.cd .pd{position:absolute;bottom:3px;width:6px;height:6px;border-radius:50%;background:var(--yel);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.cleg{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:13px;color:var(--mute);font-weight:600}
+.cleg span{display:inline-flex;align-items:center;gap:6px}
+.cleg i{display:inline-block;width:14px;height:14px;border-radius:50%}
+.csum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.csum div{background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:var(--sh);display:grid}
+.csum span{font-size:12px;color:var(--mute);font-weight:700}.csum b{font-size:19px;white-space:nowrap}
+.cdl{margin-top:14px;display:grid;gap:8px}
+.cdl h3{font-size:18px;margin:4px 4px 2px;text-transform:capitalize}
+.cdi{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px 10px 10px;background:var(--card);border-radius:14px;box-shadow:var(--sh);border:0;text-align:left;cursor:pointer;width:100%}
+.cdi .bdg{width:36px;height:36px;border-radius:10px}.cdi .bdg svg{width:19px;height:19px}
+.cdi small{display:block;color:var(--mute);font-size:13px}.cdi b{white-space:nowrap}
+.cdl .none{color:var(--mute);margin:4px}
 </style>
 <section class="wrap" id="tot" hidden></section>
+<section class="wrap" id="cal" hidden></section>
 
 <style>
 dialog{border:0;border-radius:22px;padding:0;width:min(540px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}

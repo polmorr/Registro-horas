@@ -67,7 +67,7 @@ function render(){
   $('#yrs').innerHTML=years.concat('todos').map(y=>`<button type="button" data-y="${esc(y)}" aria-pressed="${y===anio}">${y==='todos'?'Todos':esc(y)}</button>`).join('');
   $('#months').innerHTML=ks.map(k=>`<button type="button" data-m="${esc(k)}">${esc(anio==='todos'?monthName(k):MES[+k.slice(5)-1])}</button>`).join('');
   const impB=(!SET.imported&&SEED.length)?`<div class="imp"><p><b>${SEED.length} eventos listos para importar</b>Oct. 2025 – dic. 2026</p><button class="btn" type="button" id="doImp"${importing?' disabled':''}>${importing?'Importando… '+importing+'/'+SEED.length:'Importar historial'}</button></div>`:'';
-  renderTot(list,years);
+  renderTot(list,years);renderCal(list);
   const yrH='';
   if(!list.length){$('#list').innerHTML=impB+`<div class="empty"><h2>Aún no hay eventos</h2><p>Pulsa <b>+ Nuevo evento</b> y añade sus días.</p></div>`;return}
   if(!ks.length){$('#list').innerHTML=impB+yrH+`<div class="empty"><h2>Nada por aquí</h2><p>Sin eventos ${filtro==='pend'?'pendientes':filtro==='pag'?'pagados':''} ${anio==='todos'?'':'en '+esc(anio)}</p></div>`;return}
@@ -164,13 +164,46 @@ function tipos(yl){
   ${kk.map(k=>`<div class="trow"><span class="kd" style="background:${KC[k]}"></span><div>${KN[k]}</div><b>${fh(Math.round(kh[k]*10)/10)} <small>${pc(kh[k]/HT)}</small></b></div>`).join('')}</div>
   </div>`;
 }
-let tab=location.hash==='#totales'?'totales':'eventos';
+const TABS=['eventos','calendario','totales'];
+let tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'eventos';
 function showTab(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
-  const t=tab==='totales';$('#tot').hidden=!t;$('#list').hidden=t;$('.bar').hidden=t;
+  $('#tot').hidden=tab!=='totales';$('#cal').hidden=tab!=='calendario';$('#list').hidden=tab!=='eventos';$('.bar').hidden=tab!=='eventos';
 }
 showTab();
-addEventListener('hashchange',()=>{tab=location.hash==='#totales'?'totales':'eventos';showTab()});
+addEventListener('hashchange',()=>{tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'eventos';showTab()});
+// Texto para WhatsApp: una línea por día, p. ej. «14/12 10:00 - 14:00 4h»
+const hTxt=h=>{const m=Math.round(h*60),H=Math.floor(m/60),M=m%60;return M===0?H+'h':M===30?H+',5h':H+'h '+M+'min'};
+function waText(e){
+  const L=['*'+(e.nombre||'Evento')+'*'];
+  days(e).forEach(d=>{const dd=pd(d.date);L.push(`${pad(dd.getDate())}/${pad(dd.getMonth()+1)} ${d.in} - ${d.out} ${hTxt(dayH(d))}${+d.pausa?` (${d.pausa} min descanso)`:''}`)});
+  L.push('','Total: '+hTxt(evH(e))+' · '+eur(evA(e)));
+  return L.join('\n');
+}
+// ---------- Calendario ----------
+let calM=today().slice(0,7),calSel=null;
+function renderCal(list){
+  const map={};list.forEach(e=>(e.days||[]).forEach(d=>{(map[d.date]=map[d.date]||[]).push({e,d})}));
+  const[y,m]=calM.split('-').map(Number),first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7,td=today();
+  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+  for(let d=1;d<=nd;d++){
+    const k=calM+'-'+pad(d),it=map[k]||[];
+    const main=it.find(x=>x.d.tipo==='evento')||it[0];
+    const cls=['cd'];if(main){cls.push('w','t-'+tk(main.e));if(main.d.tipo==='evento')cls.push('ke')}if(k===td)cls.push('hoy');if(k===calSel)cls.push('sel');
+    const lab=main?`${d}: ${it.map(x=>x.e.nombre).join(', ')}`:String(d);
+    cells+=`<button type="button" class="${cls.join(' ')}" data-date="${k}" aria-label="${esc(lab)}"><span class="n">${d}</span>${it.some(x=>!x.e.pagado)?'<i class="pd"></i>':''}</button>`;
+  }
+  const mdays=Object.keys(map).filter(k=>k.slice(0,7)===calM);
+  const mh=mdays.reduce((s,k)=>s+map[k].reduce((a,x)=>a+dayH(x.d),0),0);
+  const evs=new Set();mdays.forEach(k=>map[k].forEach(x=>evs.add(x.e.id)));
+  let det='';
+  if(calSel){const it=(map[calSel]||[]).slice().sort((a,b)=>a.d.in.localeCompare(b.d.in));
+    det=`<div class="cdl" id="cdl"><h3>${esc(fd(calSel))}</h3>${it.length?it.map(x=>`<button type="button" class="cdi t-${tk(x.e)}" data-goto="${esc(x.e.id)}">${badge(x.e)}<span>${esc(x.e.nombre)}<small>${esc(tipoL(x.d.tipo))} · ${esc(x.d.in)} – ${esc(x.d.out)}</small></span><b>${fh(dayH(x.d))}</b></button>`).join(''):'<p class="none">No trabajaste este día.</p>'}</div>`}
+  $('#cal').innerHTML=`<div class="calbox"><div class="calh"><button type="button" data-cal="-1" aria-label="Mes anterior">‹</button><h2>${esc(monthName(calM))}</h2><button type="button" data-cal="1" aria-label="Mes siguiente">›</button></div>
+  <div class="cal">${['L','M','X','J','V','S','D'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>
+  <div class="cleg"><span><i style="background:var(--org)"></i>Partido</span><span><i style="background:var(--blu)"></i>Evento</span><span><i style="background:var(--vio)"></i>Concierto</span><span><i style="box-shadow:inset 0 0 0 3px var(--mute)"></i>Montaje (aro)</span><span><i style="background:var(--yel);width:8px;height:8px"></i>Sin cobrar</span></div></div>
+  <div class="csum"><div><span>Días</span><b>${mdays.length}</b></div><div><span>Horas</span><b>${fh(Math.round(mh*10)/10)}</b></div><div><span>Eventos</span><b>${evs.size}</b></div></div>${det}`;
+}
 function card(e){
   const ds=days(e),isO=open.has(e.id),h=evH(e);
   const sh=s=>{const d=pd(s);return d.getDate()+' '+MES[d.getMonth()].slice(0,3)};
@@ -187,6 +220,8 @@ function card(e){
     ${e.notas?`<div class="nota">${esc(e.notas)}</div>`:''}
     ${e.pagado&&e.fechaPago?`<p class="paid">✓ Pagado el ${esc(fd(e.fechaPago))}</p>`:''}
     <div class="evf">${e.pagado?`<button class="btn" type="button" data-act="unpay" data-id="${esc(e.id)}">Volver a pendiente</button>`:`<button class="btn grn" type="button" data-act="pay" data-id="${esc(e.id)}">✓ Marcar como pagado</button>`}
+    <button class="btn" type="button" data-act="wcopy" data-id="${esc(e.id)}">Copiar horas</button>
+    <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(waText(e)))}" target="_blank" rel="noopener">WhatsApp</a>
     <button class="btn" type="button" data-act="edit" data-id="${esc(e.id)}">Editar</button>
     <button class="btn danger" type="button" data-act="del" data-id="${esc(e.id)}">Eliminar</button></div></div>`;
   }
@@ -232,7 +267,10 @@ document.addEventListener('click',ev=>{
   if(ev.target.closest('#doImp')){doImport();return}
   const cmb=ev.target.closest('[data-cm]');if(cmb){cmode=cmb.dataset.cm;document.querySelectorAll('[data-cm]').forEach(x=>x.setAttribute('aria-pressed',x===cmb));drawChart();return}
   const tb=ev.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{location.hash=tab}catch(x){}showTab();scrollTo({top:0});return}
-  const b=ev.target.closest('[data-act],[data-f],[data-m],[data-y]');if(!b)return;
+  const b=ev.target.closest('[data-act],[data-f],[data-m],[data-y],[data-cal],[data-date],[data-goto]');if(!b)return;
+  if(b.dataset.cal){const[y,m]=calM.split('-').map(Number);const d=new Date(y,m-1+(+b.dataset.cal),1);calM=d.getFullYear()+'-'+pad(d.getMonth()+1);calSel=null;render();return}
+  if(b.dataset.date){calSel=calSel===b.dataset.date?null:b.dataset.date;render();setTimeout(()=>$('#cdl')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30);return}
+  if(b.dataset.goto){const e=EV[b.dataset.goto];if(!e)return;anio=yearOf(e);filtro='todos';document.querySelectorAll('.seg [data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='todos'));open.add(e.id);tab='eventos';try{location.hash='eventos'}catch(x){}showTab();render();setTimeout(()=>document.getElementById('ev-'+e.id)?.scrollIntoView({block:'start'}),40);return}
   if(b.dataset.f){filtro=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render();return}
   if(b.dataset.y){anio=b.dataset.y;render();scrollTo({top:0});return}
   if(b.dataset.m){document.getElementById('m-'+b.dataset.m)?.scrollIntoView({behavior:'smooth',block:'start'});return}
@@ -243,6 +281,7 @@ document.addEventListener('click',ev=>{
   if(a==='pay'){const c=clean(e);c.pagado=true;c.fechaPago=today();putEv(c);toast('Marcado como pagado');return}
   if(a==='unpay'){const c=clean(e);c.pagado=false;c.fechaPago='';putEv(c);return}
   if(a==='edit'){openDlg(id);return}
+  if(a==='wcopy'){const t=waText(e);navigator.clipboard.writeText(t).then(()=>toast('Horas copiadas: pégalas en WhatsApp'),()=>toast('No se pudo copiar. Usa el botón WhatsApp'));return}
   if(a==='del'){if(b.dataset.sure){delEv(id);toast('Evento eliminado')}else{b.dataset.sure='1';b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Eliminar'}},4000)}}
 });
 // Diálogo de día

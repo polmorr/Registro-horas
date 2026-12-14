@@ -2,7 +2,7 @@
    Guarda la app completa en el dispositivo para que funcione sin conexión.
    IMPORTANTE: cada vez que cambies cualquier archivo, sube el número de VERSION
    para que los móviles descarguen la versión nueva. */
-const VERSION = 'mis-horas-v1.0.0';
+const VERSION = 'mis-horas-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
